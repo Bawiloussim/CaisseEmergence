@@ -19,7 +19,6 @@ export const CYCLE_MONTHS_FULL = {
   SEPTEMBRE: 'Septembre',
   OCTOBRE: 'Octobre',
   NOVEMBRE: 'Novembre',
-  DÉCEMBRE: 'Décembre',
 };
 
 export function getCycleMonths(year = getCycleYear(new Date())) {

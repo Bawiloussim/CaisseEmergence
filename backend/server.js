@@ -3,6 +3,7 @@ require('dotenv').config();
 const connectDB = require('./config/db');
 const app = require('./app');
 const Contribution = require('./models/Contribution');
+const MeetingFeedback = require('./models/MeetingFeedback');
 const migrateLegacyValidations = require('./utils/migrateLegacyValidations');
 const cleanupBirthdayData = require('./utils/cleanupBirthdayData');
 
@@ -11,6 +12,9 @@ connectDB().then(async () => {
   // base depuis avant l'autorisation des cotisations multiples par mois ;
   // Mongoose ne le fait pas automatiquement, seulement à la création.
   await Contribution.syncIndexes();
+  await MeetingFeedback.syncIndexes();
+  await Contribution.updateMany({ year: { $exists: false } }, { $set: { year: 2026 } });
+  await MeetingFeedback.updateMany({ year: { $exists: false } }, { $set: { year: 2026 } });
   await migrateLegacyValidations();
   await cleanupBirthdayData();
 });

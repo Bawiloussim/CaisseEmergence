@@ -1,5 +1,5 @@
 import api from '../services/apiClient';
-import { MONTHS } from '../models/ContributionModel';
+import { getCycleMonths, getCycleYear, getRecordYear } from '../utils/cycleMonth';
 import MemberController from './MemberController';
 
 // Les cotisations vivent désormais côté serveur (MongoDB), pas dans le
@@ -66,10 +66,12 @@ class ContributionController {
 
   async getMonthlySummary() {
     const contributions = await this.getAllContributions();
+    const year = getCycleYear();
+    const months = getCycleMonths(year);
     const summary = {};
 
-    MONTHS.forEach((month) => {
-      const monthContribs = contributions.filter((c) => c.month === month);
+    months.forEach((month) => {
+      const monthContribs = contributions.filter((c) => c.month === month && getRecordYear(c) === year);
       summary[month] = {
         total: monthContribs.length,
         paid: monthContribs.filter((c) => c.status === 'paid').length,
@@ -85,10 +87,12 @@ class ContributionController {
   async getMonthlyTotals() {
     const contributions = await this.getAllContributions();
     const members = MemberController.getAllMembers();
+    const year = getCycleYear();
+    const months = getCycleMonths(year);
     const summary = {};
 
-    MONTHS.forEach((month) => {
-      const monthContribs = contributions.filter((c) => c.month === month);
+    months.forEach((month) => {
+      const monthContribs = contributions.filter((c) => c.month === month && getRecordYear(c) === year);
       const totalAmount = monthContribs.reduce((s, c) => s + (c.amount || 0), 0);
       const totalFees = monthContribs.reduce((s, c) => s + (c.fees || 0), 0);
 
@@ -111,7 +115,11 @@ class ContributionController {
 
   // Résumé pour un membre donné
   async getMemberContributionSummary(memberId) {
-    const contributions = (await this.getAllContributions()).filter((c) => c.memberId === memberId);
+    const year = getCycleYear();
+    const months = getCycleMonths(year);
+    const contributions = (await this.getAllContributions()).filter(
+      (c) => c.memberId === memberId && getRecordYear(c) === year
+    );
     const paid = contributions.filter((c) => c.status === 'paid');
     const pending = contributions.filter((c) => c.status === 'pending');
 
@@ -119,7 +127,7 @@ class ContributionController {
     const totalFees = paid.reduce((s, c) => s + (c.fees || 0), 0);
 
     const paidMonths = paid.map((p) => p.month);
-    const missingMonths = MONTHS.filter((m) => !paidMonths.includes(m));
+    const missingMonths = months.filter((m) => !paidMonths.includes(m));
 
     return {
       memberId,

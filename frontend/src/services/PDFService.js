@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import reportLogo from '../assets/logo/1.jpeg';
+import { getCycleMonths, getCycleYear, getRecordYear } from '../utils/cycleMonth';
 
 class PDFService {
   formatCurrency(amount) {
@@ -120,7 +121,11 @@ class PDFService {
     doc.text('État détaillé par membre', 14, nextY);
 
     const memberRows = (members || []).map((m, i) => {
-      const memberCots = contributions.filter(c => c.memberId === m.accountId && c.status === 'paid');
+      const cycleYear = getCycleYear();
+      const cycleMonths = getCycleMonths(cycleYear);
+      const memberCots = contributions.filter(
+        c => c.memberId === m.accountId && c.status === 'paid' && getRecordYear(c) === cycleYear
+      );
       const totalCot = memberCots.reduce((s, c) => s + (c.amount || 0), 0);
       const totalFee = memberCots.reduce((s, c) => s + (c.fees || 0), 0);
       // Plusieurs versements peuvent couvrir le même mois (paiements
@@ -131,7 +136,7 @@ class PDFService {
         this.formatCurrency(totalCot),
         this.formatCurrency(totalFee),
         this.formatCurrency(totalCot * 1.5),
-        `${paidMonthsCount}/11`
+        `${paidMonthsCount}/${cycleMonths.length}`
       ];
     });
 
@@ -173,9 +178,10 @@ class PDFService {
   // ===== BULLETIN DES COTISATIONS =====
   generateContributionReport(members, contributions, months) {
     const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-    const yStart = this.addHeader(doc, 'BULLETIN DES COTISATIONS 2026');
+    const cycleYear = getCycleYear();
+    const yStart = this.addHeader(doc, `BULLETIN DES COTISATIONS ${cycleYear}`);
 
-    const monthList = months || ['JUIN','JUILLET','AOÛT','SEPTEMBRE','OCTOBRE','NOVEMBRE'];
+    const monthList = months || getCycleMonths(cycleYear);
     const monthLabels = monthList.map(m => m.slice(0, 4));
 
     const rows = (members || []).map(m => {
@@ -184,7 +190,9 @@ class PDFService {
         // Plusieurs versements peuvent exister pour le même mois (paiements
         // fractionnés) : on les regroupe en un seul libellé (montant total,
         // statut le plus favorable parmi les versements du mois).
-        const monthContribs = (contributions || []).filter(x => x.memberId === m.accountId && x.month === month);
+        const monthContribs = (contributions || []).filter(
+          x => x.memberId === m.accountId && x.month === month && getRecordYear(x) === cycleYear
+        );
         if (!monthContribs.length) {
           row.push('—');
           return;
@@ -197,7 +205,9 @@ class PDFService {
         const suffix = monthContribs.length > 1 ? ` (${monthContribs.length}v)` : '';
         row.push(`${label} ${(totalAmount / 1000).toFixed(0)}k${suffix}`);
       });
-      const paidCots = (contributions || []).filter(c => c.memberId === m.accountId && c.status === 'paid');
+      const paidCots = (contributions || []).filter(
+        c => c.memberId === m.accountId && c.status === 'paid' && getRecordYear(c) === cycleYear
+      );
       const totalCot = paidCots.reduce((s, c) => s + (c.amount || 0), 0);
       const totalFee = paidCots.reduce((s, c) => s + (c.fees || 0), 0);
       row.push(this.formatCurrency(totalCot), this.formatCurrency(totalFee), this.formatCurrency(totalCot * 1.5));

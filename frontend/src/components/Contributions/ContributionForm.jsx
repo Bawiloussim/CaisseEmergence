@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import Modal from '../UI/Modal';
+import { getCycleMonths, getCycleYear } from '../../utils/cycleMonth';
 
 const ContributionForm = ({ onClose, onSubmit, members, initialData }) => {
   const [formData, setFormData] = useState(() => ({
     memberId: '',
     month: 'JUIN',
+    year: getCycleYear(),
     amount: 2000,
     fees: 300,
     status: 'paid',
@@ -16,10 +18,8 @@ const ContributionForm = ({ onClose, onSubmit, members, initialData }) => {
 
   const [submitting, setSubmitting] = useState(false);
 
-  const months = [
-    'JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE',
-    'JANVIER', 'FÉVRIER', 'MARS', 'AVRIL', 'MAI'
-  ];
+  const year = formData.year || getCycleYear();
+  const months = getCycleMonths(Number(year));
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -72,6 +72,19 @@ const ContributionForm = ({ onClose, onSubmit, members, initialData }) => {
         </div>
 
         <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Année *</label>
+            <select
+              name="year"
+              value={formData.year}
+              onChange={handleChange}
+              className="input"
+            >
+              {[getCycleYear() - 1, getCycleYear(), getCycleYear() + 1].map((optionYear) => (
+                <option key={optionYear} value={optionYear}>{optionYear}</option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Mois *</label>
             <select

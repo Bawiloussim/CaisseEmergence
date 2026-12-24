@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Modal from '../UI/Modal';
-import { MONTHS_FULL } from '../../models/ContributionModel';
+import { CYCLE_MONTHS_FULL, getCycleMonths, getCycleYear } from '../../utils/cycleMonth';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 Mo
 
@@ -14,9 +14,11 @@ function readFileAsDataUrl(file) {
 }
 
 const ContributionProofForm = ({ onClose, onSubmit, member, existingMonths = [] }) => {
-  const months = Object.keys(MONTHS_FULL);
+  const year = getCycleYear();
+  const months = getCycleMonths(year);
   const [formData, setFormData] = useState({
     month: months.find((m) => !existingMonths.includes(m)) || months[0],
+    year,
     amount: member?.monthlyContribution || 2000,
     reference: '',
     paymentDate: new Date().toISOString().split('T')[0],
@@ -73,7 +75,7 @@ const ContributionProofForm = ({ onClose, onSubmit, member, existingMonths = [] 
             <label className="block text-sm font-medium text-gray-700 mb-1">Mois *</label>
             <select name="month" value={formData.month} onChange={handleChange} className="input">
               {months.map((month) => (
-                <option key={month} value={month}>{MONTHS_FULL[month]}</option>
+                <option key={month} value={month}>{CYCLE_MONTHS_FULL[month]}</option>
               ))}
             </select>
           </div>

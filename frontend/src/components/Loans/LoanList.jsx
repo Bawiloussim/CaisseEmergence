@@ -9,6 +9,7 @@ import LoadingSpinner from '../UI/LoadingSpinner';
 import { useAuth } from '../Auth/AuthContext';
 import PDFService from '../../services/PDFService';
 import StorageService from '../../services/StorageService';
+import { getCycleYear } from '../../utils/cycleMonth';
 
 const LoanList = ({ isSecretary }) => {
   const [showForm, setShowForm] = useState(false);
@@ -143,15 +144,17 @@ const LoanList = ({ isSecretary }) => {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
-        <div className="flex items-center gap-2">
-          <AlertTriangle size={20} className="text-yellow-500" />
-          <p className="text-sm text-yellow-700">
-            <strong>Phase pilote (juin–novembre 2026)</strong> — Aucun prêt n'est accordé pendant cette période.
-            Les prêts seront disponibles à partir de janvier 2027.
-          </p>
+      {getCycleYear() === 2026 && (
+        <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={20} className="text-yellow-500" />
+            <p className="text-sm text-yellow-700">
+              <strong>Phase pilote (juin–novembre 2026)</strong> — Aucun prêt n'est accordé pendant cette période.
+              Les prêts seront disponibles à partir de janvier 2027.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <LoanSimulator members={members} />

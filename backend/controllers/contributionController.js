@@ -3,7 +3,7 @@ const Member = require('../models/Member');
 const logAction = require('../utils/logAction');
 const sendEmail = require('../utils/sendEmail');
 const { contributionValidationNeededEmail } = require('../utils/emailTemplates');
-const { MONTHS_FULL } = require('../utils/cycleMonth');
+const { MONTHS_FULL, getCycleMonths, getCycleYear } = require('../utils/cycleMonth');
 const { VALIDATOR_ROLES } = require('../constants/roles');
 
 const ROLE_LABELS = { secretaire: 'secrétaire', tresorier: 'trésorier', president: 'président' };
@@ -77,6 +77,20 @@ const createContribution = async (req, res) => {
   if (!memberId || !month) {
     return res.status(400).json({ message: 'Membre et mois requis' });
   }
+  let year = Number(req.body.year);
+  if (!Number.isInteger(year)) {
+    if (/^\d{4}-/.test(paymentDate || '')) {
+      year = Number(paymentDate.slice(0, 4));
+    } else {
+      year = getCycleYear();
+    }
+  }
+  if (year < 2026) {
+    return res.status(400).json({ message: 'Année de cotisation invalide' });
+  }
+  if (!getCycleMonths(year).includes(month)) {
+    return res.status(400).json({ message: `Le mois ${month} n'appartient pas au cycle ${year}` });
+  }
   if (!amount || amount < MIN_CONTRIBUTION_AMOUNT) {
     return res.status(400).json({ message: `Le montant minimum par versement est de ${MIN_CONTRIBUTION_AMOUNT} FCFA` });
   }
@@ -84,7 +98,7 @@ const createContribution = async (req, res) => {
   // Les 300 FCFA de frais de gestion ne comptent qu'une fois par membre et
   // par mois : seul le premier versement du mois les porte, les suivants
   // n'en portent pas, même s'il y en a plusieurs.
-  const isFirstOfMonth = (await Contribution.countDocuments({ memberId, month })) === 0;
+  const isFirstOfMonth = (await Contribution.countDocuments({ memberId, month, year })) === 0;
   fees = isFirstOfMonth ? (fees ?? 300) : 0;
 
   // Le secrétaire peut enregistrer un paiement directement comme "payé",
@@ -93,6 +107,7 @@ const createContribution = async (req, res) => {
   const contribution = await Contribution.create({
     memberId,
     month,
+    year,
     amount,
     fees,
     status: status === 'paid' ? 'pending' : status,
@@ -127,8 +142,13 @@ const updateContribution = async (req, res) => {
   if (req.body.amount !== undefined && req.body.amount < MIN_CONTRIBUTION_AMOUNT) {
     return res.status(400).json({ message: `Le montant minimum par versement est de ${MIN_CONTRIBUTION_AMOUNT} FCFA` });
   }
+  const updatedMonth = req.body.month ?? contribution.month;
+  const updatedYear = req.body.year ?? contribution.year;
+  if (!getCycleMonths(updatedYear).includes(updatedMonth)) {
+    return res.status(400).json({ message: `Le mois ${updatedMonth} n'appartient pas au cycle ${updatedYear}` });
+  }
 
-  const editableFields = ['memberId', 'month', 'amount', 'fees', 'paymentDate', 'paymentMethod', 'reference', 'proofImage'];
+  const editableFields = ['memberId', 'month', 'year', 'amount', 'fees', 'paymentDate', 'paymentMethod', 'reference', 'proofImage'];
   editableFields.forEach((field) => {
     if (req.body[field] !== undefined) contribution[field] = req.body[field];
   });

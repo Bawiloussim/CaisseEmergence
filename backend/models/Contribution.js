@@ -11,6 +11,7 @@ const contributionSchema = new mongoose.Schema(
   {
     memberId: { type: mongoose.Schema.Types.ObjectId, ref: 'Member', required: true },
     month: { type: String, required: true },
+    year: { type: Number, required: true, default: () => new Date().getFullYear(), min: 2026 },
     // Un membre peut cotiser plusieurs fois dans le même mois (paiements
     // fractionnés), mais chaque versement doit atteindre ce minimum.
     amount: { type: Number, required: true, min: [2000, 'Le montant minimum par versement est de 2000 FCFA'] },
@@ -39,7 +40,7 @@ const contributionSchema = new mongoose.Schema(
 // Un membre peut avoir plusieurs cotisations pour le même mois (paiements
 // fractionnés) ; cet index sert seulement à accélérer les requêtes par
 // membre + mois, ce n'est plus une contrainte d'unicité.
-contributionSchema.index({ memberId: 1, month: 1 });
+contributionSchema.index({ memberId: 1, month: 1, year: 1 });
 
 contributionSchema.methods.isFullyValidated = function () {
   return VALIDATOR_ROLES.every((role) => this.validations[role].validated);

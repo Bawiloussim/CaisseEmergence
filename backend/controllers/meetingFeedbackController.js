@@ -3,7 +3,7 @@ const Member = require('../models/Member');
 const logAction = require('../utils/logAction');
 const sendEmail = require('../utils/sendEmail');
 const { meetingReminderEmail } = require('../utils/emailTemplates');
-const { getCurrentCycleMonth, MONTHS_FULL } = require('../utils/cycleMonth');
+const { getCurrentCycleMonth, getCycleYear, MONTHS_FULL } = require('../utils/cycleMonth');
 
 // GET /api/meeting-feedback — accessible à tout membre connecté (lecture),
 // pour que chacun voie qui était présent et les avis du mois.
@@ -22,6 +22,7 @@ const getMeetingFeedback = async (req, res) => {
 const upsertMyMeetingFeedback = async (req, res) => {
   const { satisfaction, comment } = req.body;
   const currentMonth = getCurrentCycleMonth();
+  const currentYear = getCycleYear();
 
   if (!currentMonth) {
     return res.status(400).json({ message: 'Aucune réunion mensuelle ouverte actuellement.' });
@@ -34,11 +35,12 @@ const upsertMyMeetingFeedback = async (req, res) => {
   // l'avis : un remplacement complet du document écraserait la présence
   // déjà constatée par le secrétaire.
   const entry = await MeetingFeedback.findOneAndUpdate(
-    { memberId: req.user._id, month: currentMonth },
+    { memberId: req.user._id, month: currentMonth, year: currentYear },
     {
       $set: {
         memberId: req.user._id,
         month: currentMonth,
+        year: currentYear,
         satisfaction: satisfaction || null,
         comment: comment || '',
         signedAt: new Date(),
@@ -65,6 +67,7 @@ const setMemberPresence = async (req, res) => {
   const { present } = req.body;
   const { memberId } = req.params;
   const currentMonth = getCurrentCycleMonth();
+  const currentYear = getCycleYear();
 
   if (!currentMonth) {
     return res.status(400).json({ message: 'Aucune réunion mensuelle ouverte actuellement.' });
@@ -77,8 +80,8 @@ const setMemberPresence = async (req, res) => {
   if (!member) return res.status(404).json({ message: 'Membre non trouvé' });
 
   const entry = await MeetingFeedback.findOneAndUpdate(
-    { memberId, month: currentMonth },
-    { $set: { memberId, month: currentMonth, present } },
+    { memberId, month: currentMonth, year: currentYear },
+    { $set: { memberId, month: currentMonth, year: currentYear, present } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
@@ -98,13 +101,14 @@ const setMemberPresence = async (req, res) => {
 // les autres.
 const sendMeetingReminders = async (req, res) => {
   const currentMonth = getCurrentCycleMonth();
+  const currentYear = getCycleYear();
   if (!currentMonth) {
     return res.status(400).json({ message: 'Aucune réunion mensuelle ouverte actuellement.' });
   }
 
   const [members, entries] = await Promise.all([
     Member.find(),
-    MeetingFeedback.find({ month: currentMonth }),
+    MeetingFeedback.find({ month: currentMonth, year: currentYear }),
   ]);
   const respondedIds = new Set(
     entries.filter((e) => e.satisfaction).map((e) => String(e.memberId))

@@ -3,6 +3,7 @@ export class ContributionModel {
     this.id = data.id || Date.now();
     this.memberId = data.memberId;
     this.month = data.month;
+    this.year = Number(data.year) || new Date().getFullYear();
     this.amount = Number(data.amount) || 2000;
     this.fees = Number(data.fees) || 300;
     this.status = data.status || 'pending';
@@ -21,12 +22,4 @@ export class ContributionModel {
   }
 }
 
-export const MONTHS = ['JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE'];
-export const MONTHS_FULL = {
-  JUIN: 'Juin',
-  JUILLET: 'Juillet',
-  AOÛT: 'Août',
-  SEPTEMBRE: 'Septembre',
-  OCTOBRE: 'Octobre',
-  NOVEMBRE: 'Novembre',
-};
+export { CYCLE_MONTHS as MONTHS, CYCLE_MONTHS_FULL as MONTHS_FULL } from '../utils/cycleMonth';

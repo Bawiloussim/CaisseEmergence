@@ -35,6 +35,20 @@ async function createSecretaryAndMember() {
 }
 
 describe('POST /api/meeting-feedback', () => {
+  it('ouvre les réunions mensuelles de janvier à novembre après la phase pilote', async () => {
+    setCycleDate('2027-03-15');
+    const { memberToken } = await createSecretaryAndMember();
+
+    const res = await request(app)
+      .post('/api/meeting-feedback')
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ satisfaction: 'satisfait' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.month).toBe('MARS');
+    expect(res.body.year).toBe(2027);
+  });
+
   it("enregistre l'avis du membre connecté pour le mois en cours, sans présence", async () => {
     setCycleDate('2026-06-15');
     const { memberToken } = await createSecretaryAndMember();

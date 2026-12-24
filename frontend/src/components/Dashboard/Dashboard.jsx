@@ -9,7 +9,10 @@ import MeetingFeedbackController from '../../controllers/MeetingFeedbackControll
 import LoanController from '../../controllers/LoanController';
 import api from '../../services/apiClient';
 import { useAuth } from '../Auth/AuthContext';
-import { CYCLE_MONTHS, CYCLE_MONTHS_FULL, getCurrentCycleMonth } from '../../utils/cycleMonth';
+import {
+  CYCLE_MONTHS, CYCLE_MONTHS_FULL, getCurrentCycleMonth,
+  getCycleYear, getRecordYear,
+} from '../../utils/cycleMonth';
 import LoadingSpinner from '../UI/LoadingSpinner';
 
 /* ─── Formatage ─────────────────────────────────────────────── */
@@ -20,6 +23,7 @@ const fmtK = (n) => {
 };
 
 const SHORT = {
+  JANVIER: 'Jan', FÉVRIER: 'Fév', MARS: 'Mars', AVRIL: 'Avr', MAI: 'Mai',
   JUIN: 'Juin', JUILLET: 'Juil', AOÛT: 'Août',
   SEPTEMBRE: 'Sept', OCTOBRE: 'Oct', NOVEMBRE: 'Nov',
 };
@@ -113,6 +117,7 @@ const Dashboard = ({ onNavigateToProgram }) => {
   const [loading, setLoading]       = useState(true);
 
   const currentMonth = getCurrentCycleMonth();
+  const cycleYear = getCycleYear();
 
   useEffect(() => {
     (async () => {
@@ -124,9 +129,10 @@ const Dashboard = ({ onNavigateToProgram }) => {
         api.get('/members'),
       ]);
 
-      const paid         = allContribs.filter(c => c.status === 'paid');
+      const cycleContribs = allContribs.filter(c => getRecordYear(c) === cycleYear);
+      const paid         = cycleContribs.filter(c => c.status === 'paid');
       const totalCaisse  = paid.reduce((s, c) => s + c.amount, 0);
-      const pendingCount = allContribs.filter(c => c.status === 'pending' || c.status === 'late').length;
+      const pendingCount = cycleContribs.filter(c => c.status === 'pending' || c.status === 'late').length;
       const approved     = loans.filter(l => l.status === 'approved');
       const totalLoans   = approved.reduce((s, l) => s + l.amount, 0);
       const totalRepaid  = approved.reduce(
@@ -134,7 +140,7 @@ const Dashboard = ({ onNavigateToProgram }) => {
       );
 
       setMembers(apiMembers);
-      setContribs(allContribs);
+      setContribs(cycleContribs);
       setStats({
         totalCaisse,
         solidarityFund: solidarity.total,
@@ -148,11 +154,16 @@ const Dashboard = ({ onNavigateToProgram }) => {
       );
       setNeedsOpinion(
         !!currentMonth &&
-        !feedback.some(f => f.memberId === user?.id && f.month === currentMonth && f.satisfaction != null)
+        !feedback.some(f =>
+          getRecordYear(f) === cycleYear &&
+          f.memberId === user?.id &&
+          f.month === currentMonth &&
+          f.satisfaction != null
+        )
       );
       setLoading(false);
     })();
-  }, [currentMonth, user]);
+  }, [currentMonth, cycleYear, user]);
 
   if (loading) return <LoadingSpinner label="Chargement du tableau de bord…" />;
 
@@ -196,13 +207,15 @@ const Dashboard = ({ onNavigateToProgram }) => {
 
       {/* ── Bannières ── */}
       <div className="space-y-3 mb-6">
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl"
-          style={{ background: 'rgba(196,138,33,0.1)', border: '1px solid rgba(196,138,33,0.22)' }}>
-          <TrendingUp size={14} style={{ color: '#c48a21' }} className="shrink-0" />
-          <p className="text-sm" style={{ color: '#d4a040' }}>
-            <strong>Phase pilote Juin – Novembre 2026</strong> — Cotisations actives. Aucun prêt ni aide pendant cette période.
-          </p>
-        </div>
+        {cycleYear === 2026 && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl"
+            style={{ background: 'rgba(196,138,33,0.1)', border: '1px solid rgba(196,138,33,0.22)' }}>
+            <TrendingUp size={14} style={{ color: '#c48a21' }} className="shrink-0" />
+            <p className="text-sm" style={{ color: '#d4a040' }}>
+              <strong>Phase pilote Juin – Novembre 2026</strong> — Cotisations actives. Aucun prêt ni aide pendant cette période.
+            </p>
+          </div>
+        )}
 
         {needsOpinion && (
           <div className="flex items-center gap-3 px-4 py-3 rounded-xl flex-wrap"
@@ -289,7 +302,7 @@ const Dashboard = ({ onNavigateToProgram }) => {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-white truncate">{member?.name || c.memberId}</p>
                   <p className="text-xs" style={{ color: '#98afc0' }}>
-                    {CYCLE_MONTHS_FULL[c.month] || c.month} 2026
+                    {CYCLE_MONTHS_FULL[c.month] || c.month} {getRecordYear(c)}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
@@ -356,7 +369,7 @@ const Dashboard = ({ onNavigateToProgram }) => {
           {/* Mini-calendrier du cycle */}
           <div className="rounded-2xl p-5"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <p className="text-[10px] font-bold text-white mb-3 tracking-widest">CYCLE 2026</p>
+            <p className="text-[10px] font-bold text-white mb-3 tracking-widest">CYCLE {cycleYear}</p>
             <div className="grid grid-cols-3 gap-2">
               {CYCLE_MONTHS.map((m, idx) => {
                 const total  = monthlyTotals[idx];

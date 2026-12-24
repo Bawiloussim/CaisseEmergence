@@ -11,6 +11,7 @@ const meetingFeedbackSchema = new mongoose.Schema(
   {
     memberId: { type: mongoose.Schema.Types.ObjectId, ref: 'Member', required: true },
     month: { type: String, required: true },
+    year: { type: Number, required: true, default: () => new Date().getFullYear(), min: 2026 },
     present: { type: Boolean, default: null },
     satisfaction: { type: String, enum: ['satisfait', 'insatisfait', null], default: null },
     comment: { type: String, default: '' },
@@ -19,6 +20,6 @@ const meetingFeedbackSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-meetingFeedbackSchema.index({ memberId: 1, month: 1 }, { unique: true });
+meetingFeedbackSchema.index({ memberId: 1, month: 1, year: 1 }, { unique: true });
 
 module.exports = mongoose.model('MeetingFeedback', meetingFeedbackSchema);

@@ -8,15 +8,13 @@ import ContributionController from '../../controllers/ContributionController';
 import LoanController from '../../controllers/LoanController';
 import MemberController from '../../controllers/MemberController';
 import MeetingFeedbackController from '../../controllers/MeetingFeedbackController';
-import { MONTHS, MONTHS_FULL } from '../../models/ContributionModel';
+import {
+  CYCLE_MONTHS as MONTHS, CYCLE_MONTHS_FULL as MONTHS_FULL, ALL_MONTHS,
+  getCycleYear, getRecordYear,
+} from '../../utils/cycleMonth';
 import LoadingSpinner from '../UI/LoadingSpinner';
 
 const COLORS = ['#c48a21', '#0f3751', '#4ade80', '#56a7d2', '#f87171', '#a78bfa', '#fb923c', '#34d399'];
-
-// MONTHS couvre la phase pilote (juin à novembre 2026) ; on associe chaque
-// mois à l'index retourné par Date#getMonth() pour rattacher les prêts
-// (datés librement) au bon mois du graphique.
-const MONTH_KEY_BY_DATE_INDEX = { 5: 'JUIN', 6: 'JUILLET', 7: 'AOÛT', 8: 'SEPTEMBRE', 9: 'OCTOBRE', 10: 'NOVEMBRE' };
 
 const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
 const compact = (n) => `${Math.round((n || 0) / 1000).toLocaleString('fr-FR')}k`;
@@ -42,6 +40,7 @@ const StatCard = ({ icon: Icon, label, value, color }) => {
 };
 
 const Statistics = () => {
+  const cycleYear = getCycleYear();
   const [monthlyTotals, setMonthlyTotals] = useState({});
   const [loans, setLoans] = useState([]);
   const [members, setMembers] = useState([]);
@@ -68,11 +67,12 @@ const Statistics = () => {
   }, []);
 
   const capitalEvolution = useMemo(() => {
-    let cumulative = 0;
-    return MONTHS.map((month) => {
-      cumulative += monthlyTotals[month]?.totalAmount || 0;
-      return { month: MONTHS_FULL[month], capital: cumulative };
-    });
+    const totals = MONTHS.map((month) => monthlyTotals[month]?.totalAmount || 0);
+    return totals.reduce((acc, total, index) => {
+      const capital = (acc[index - 1]?.capital || 0) + total;
+      acc.push({ month: MONTHS_FULL[MONTHS[index]], capital });
+      return acc;
+    }, []);
   }, [monthlyTotals]);
 
   const contributionsVsLoans = useMemo(() => {
@@ -82,7 +82,8 @@ const Statistics = () => {
       .filter((l) => l.status === 'approved')
       .forEach((l) => {
         const date = new Date(l.approvalDate || l.requestDate);
-        const key = MONTH_KEY_BY_DATE_INDEX[date.getMonth()];
+        if (date.getFullYear() !== cycleYear) return;
+        const key = ALL_MONTHS[date.getMonth()];
         if (key) loanTotals[key] += l.amount || 0;
       });
     return MONTHS.map((month) => ({
@@ -90,14 +91,14 @@ const Statistics = () => {
       Cotisations: monthlyTotals[month]?.totalAmount || 0,
       Prêts: loanTotals[month],
     }));
-  }, [monthlyTotals, loans]);
+  }, [monthlyTotals, loans, cycleYear]);
 
   const memberBreakdown = useMemo(() => {
     const data = members
       .map((m) => ({
         name: m.name,
         value: contributions
-          .filter((c) => c.memberId === m.accountId && c.status === 'paid')
+          .filter((c) => c.memberId === m.accountId && c.status === 'paid' && getRecordYear(c) === cycleYear)
           .reduce((s, c) => s + (c.amount || 0), 0),
       }))
       .filter((d) => d.value > 0)
@@ -107,11 +108,11 @@ const Statistics = () => {
     const top = data.slice(0, 7);
     const rest = data.slice(7).reduce((s, d) => s + d.value, 0);
     return [...top, { name: 'Autres', value: rest }];
-  }, [members, contributions]);
+  }, [members, contributions, cycleYear]);
 
   const meetingStats = useMemo(() => {
     return MONTHS.map((month) => {
-      const entries = meetingFeedback.filter((f) => f.month === month);
+      const entries = meetingFeedback.filter((f) => f.month === month && getRecordYear(f) === cycleYear);
       return {
         month: MONTHS_FULL[month],
         Présents: entries.filter((f) => f.present === true).length,
@@ -120,7 +121,7 @@ const Statistics = () => {
         Insatisfaits: entries.filter((f) => f.satisfaction === 'insatisfait').length,
       };
     });
-  }, [meetingFeedback]);
+  }, [meetingFeedback, cycleYear]);
 
   const hasMeetingData = meetingFeedback.length > 0;
 

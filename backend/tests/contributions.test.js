@@ -41,6 +41,17 @@ async function createValidatorsAndMember() {
 }
 
 describe('POST /api/contributions', () => {
+  it('associe automatiquement une cotisation 2027 à son année et son cycle', async () => {
+    const { member, secToken } = await createSecretaryAndMember();
+    const res = await request(app)
+      .post('/api/contributions')
+      .set('Authorization', `Bearer ${secToken}`)
+      .send({ memberId: member._id, month: 'JANVIER', year: 2027, amount: 10000, status: 'paid' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.year).toBe(2027);
+  });
+
   it('crée une cotisation quand on est secrétaire', async () => {
     const { member, secToken } = await createSecretaryAndMember();
     const res = await request(app)

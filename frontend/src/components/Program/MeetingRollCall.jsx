@@ -4,7 +4,10 @@ import MemberController from '../../controllers/MemberController';
 import MeetingFeedbackController from '../../controllers/MeetingFeedbackController';
 import { useAuth } from '../Auth/AuthContext';
 import { useToast } from '../UI/Toast';
-import { CYCLE_MONTHS, CYCLE_MONTHS_FULL, getCurrentCycleMonth } from '../../utils/cycleMonth';
+import {
+  CYCLE_MONTHS, CYCLE_MONTHS_FULL, getCurrentCycleMonth,
+  getCycleYear, getRecordYear,
+} from '../../utils/cycleMonth';
 import LoadingSpinner from '../UI/LoadingSpinner';
 
 const MeetingRollCall = ({ isSecretary }) => {
@@ -20,6 +23,7 @@ const MeetingRollCall = ({ isSecretary }) => {
   const [presenceUpdating, setPresenceUpdating] = useState(null);
 
   const currentMonth = getCurrentCycleMonth();
+  const cycleYear = getCycleYear();
 
   const loadData = useCallback(async () => {
     setMembers(MemberController.getAllMembers());
@@ -32,8 +36,12 @@ const MeetingRollCall = ({ isSecretary }) => {
   }, [loadData]);
 
   const myEntry = useMemo(
-    () => feedback.find((f) => f.memberId === user?.id && f.month === currentMonth),
-    [feedback, user, currentMonth]
+    () => feedback.find((f) =>
+      f.memberId === user?.id &&
+      f.month === currentMonth &&
+      getRecordYear(f) === cycleYear
+    ),
+    [feedback, user, currentMonth, cycleYear]
   );
   const hasGivenMyOpinion = myEntry?.satisfaction != null;
 
@@ -45,14 +53,18 @@ const MeetingRollCall = ({ isSecretary }) => {
   }, [myEntry]);
 
   const currentEntries = useMemo(
-    () => feedback.filter((f) => f.month === currentMonth),
-    [feedback, currentMonth]
+    () => feedback.filter((f) => f.month === currentMonth && getRecordYear(f) === cycleYear),
+    [feedback, currentMonth, cycleYear]
   );
 
   const archiveMonths = useMemo(() => {
-    const months = [...new Set(feedback.map((f) => f.month))].filter((m) => m !== currentMonth);
+    const months = [...new Set(
+      feedback
+        .filter((f) => getRecordYear(f) === cycleYear)
+        .map((f) => f.month)
+    )].filter((m) => m !== currentMonth);
     return months.sort((a, b) => CYCLE_MONTHS.indexOf(a) - CYCLE_MONTHS.indexOf(b)).reverse();
-  }, [feedback, currentMonth]);
+  }, [feedback, currentMonth, cycleYear]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -244,7 +256,9 @@ const MeetingRollCall = ({ isSecretary }) => {
             {archiveMonths.map((month) => (
               <details key={month} className="bg-gray-50 rounded-lg p-3">
                 <summary className="cursor-pointer font-medium text-navy">{CYCLE_MONTHS_FULL[month]}</summary>
-                <div className="mt-3">{renderTable(feedback.filter((f) => f.month === month))}</div>
+                <div className="mt-3">{renderTable(feedback.filter((f) =>
+                  f.month === month && getRecordYear(f) === cycleYear
+                ))}</div>
               </details>
             ))}
           </div>

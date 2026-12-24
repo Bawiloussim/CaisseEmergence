@@ -1,5 +1,6 @@
 // React import removed (not needed with new JSX transform)
 import { CheckCircle, Clock, XCircle, Image as ImageIcon } from 'lucide-react';
+import { CYCLE_MONTHS_FULL, getCycleMonths, getCycleYear, getRecordYear } from '../../utils/cycleMonth';
 
 const ContributionTable = ({
   contributions,
@@ -11,11 +12,13 @@ const ContributionTable = ({
   onDeleteContribution,
   onViewProof,
 }) => {
-  const MONTHS = ['JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE'];
-  const MONTH_LABELS = ['Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov'];
+  const year = getCycleYear();
+  const MONTHS = getCycleMonths(year);
+  const MONTH_LABELS = MONTHS.map((month) => CYCLE_MONTHS_FULL[month]);
+  const yearContributions = contributions.filter((c) => getRecordYear(c) === year);
 
   const getMemberContributions = (memberId) => {
-    return contributions.filter(c => c.memberId === memberId);
+    return yearContributions.filter(c => c.memberId === memberId);
   };
 
   const getMemberTotal = (memberId) => {
